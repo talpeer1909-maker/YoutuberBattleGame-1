@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<title>זירת הגיימרים</title>
+<style>
+body { margin:0; font-family: Arial; background:#020617; color:#fff; text-align:center; }
+canvas { background:#0f172a; display:block; margin:10px auto; border:5px solid #22c55e; border-radius:16px; }
+button { padding:10px 15px; margin:5px; font-size:16px; cursor:pointer; border-radius:8px; }
+#shop { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#020617; padding:15px; border:3px solid #38bdf8; border-radius:12px; width:340px; max-height:80vh; overflow:auto; }
+.char { border:2px solid #475569; padding:8px; margin:6px; border-radius:8px; background:#1e293b; }
+#moneyDisplay { font-size:28px; font-weight:bold; padding:8px 16px; background:#22c55e; color:#020617; border-radius:12px; display:inline-block; margin:10px; }
+#commands { margin:15px; }
+#cmdInput { width:200px; padding:6px; font-size:16px; border-radius:6px; }
+#cmdBtn { padding:6px 10px; font-size:16px; border-radius:6px; cursor:pointer; }
+</style>
+</head>
+<body>
+<h2>🎮 זירת היוטיוברים הגיימרים 🎮</h2>
+<div id="moneyDisplay">💰 ג'ובות: <span id="money">30</span></div>
+<button onclick="openShop()">🛒 חנות גיימרים</button>
+<button onclick="startBattle()">🔫 התחל קרב יריות</button>
+<div id="shop">
+<h3>🛒 חנות גיימרים</h3>
+<div id="shopList"></div>
+<button onclick="closeShop()">❌ סגור</button>
+</div>
+<div id="commands">
+<input id="cmdInput" placeholder="הקלד פקודה" />
+<button id="cmdBtn">בצע</button>
+</div>
+<canvas id="game" width="800" height="400"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const moneyEl = document.getElementById('money');
+const cmdInput = document.getElementById('cmdInput');
+const cmdBtn = document.getElementById('cmdBtn');
+let money = 30;
+let player = { x:100, y:200, hp:100, power:5, name:'שחקן', speed:4, maxHp:100, specialCharge:0, specialMax:100, hits:0, width:30, height:50 };
+let enemy = null;
+let inBattle = false;
+const bullets = [];
+const enemyBullets = [];
+const specialBullets = [];
+const keys = {};
+let shooting = false;
+window.addEventListener('keydown', e => { keys[e.code] = true; if(e.code === 'Space') shooting = true; if(e.code === 'KeyR' && player.specialCharge >= player.specialMax) useSpecial(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; if(e.code === 'Space') shooting = false; });
+let lastShot = 0;
+const shootCooldown = 300;
+const gamers = [
+{name:'Inde Game', subs:1000000},
+{name:'TheCohen', subs:778000},
+{name:'OdedSVR', subs:18400},
+{name:'Idan Dushy', subs:43500},
+{name:'Cycnic', subs:464000},
+{name:'קווין רובין', subs:747000},
+{name:'RonenGG', subs:507000},
+{name:'סולטיז', subs:447000},
+{name:'The Shon Show', subs:208000}
+];
+const maxSub = Math.max(...gamers.map(g=>g.subs));
+gamers.forEach(g => { g.hp = 100 + Math.floor((g.subs / maxSub) * 800); });
+gamers.sort((a,b)=> a.hp - b.hp);
+let startPower = 10;
+let startPrice = 10;
+const maxPrice = 300;
+const priceIncrement = (maxPrice - startPrice) / (gamers.length - 1);
+for (let i = 0; i < gamers.length; i++) { gamers[i].power = startPower; startPower += 10; gamers[i].price = Math.floor(startPrice + i * priceIncrement); }
+function updateMoney() { moneyEl.textContent = money; }
+function openShop() { document.getElementById('shop').style.display = 'block'; buildShop(); }
+function closeShop() { document.getElementById('shop').style.display = 'none'; }
+function buildShop() {
+const list = document.getElementById('shopList');
+list.innerHTML = '';
+gamers.forEach((g,i) => {
+list.innerHTML += `<div>🎮 ${g.name}<br>💥 נזק: ${g.power} | ❤️ חיים: ${g.hp}<br>💰 מחיר: ${g.price} ג'ובות<br><button onclick=\"buyCharacter(${i})\">בחר</button></div>`;
+});
+}
+function buyCharacter(i) { const g = gamers[i]; if(money >= g.price) { money -= g.price; player.power = g.power; player.name = g.name; player.hp = g.hp; player.maxHp = g.hp; player.specialCharge = 0; player.hits = 0; updateMoney(); } }
+function startBattle() { player.hp = player.maxHp; player.x = 100; player.y = 200; player.specialCharge = 0; player.hits = 0; bullets.length = 0; enemyBullets.length = 0; specialBullets.length = 0; const g = gamers[Math.floor(Math.random()*gamers.length)]; enemy = { x:600, y:200, hp:g.hp, power:g.power, name:g.name, speed:2, retreatChance:0.01, hits:0, specialCharge:0, specialMax:100, width:30, height:50 }; inBattle = true; }
+function shoot() { const now = Date.now(); if (now - lastShot < shootCooldown) return; bullets.push({ x:player.x+player.width, y:player.y+player.height/2, vx:7 }); lastShot = now; }
+function useSpecial() { specialBullets.push({ x:player.x+player.width, y:player.y+player.height/2 - 10, vx:4, width:50, height:40, damage:player.power*5 }); player.specialCharge = 0; player.hits = 0; }
+function enemyUseSpecial() { specialBullets.push({ x:enemy.x, y:enemy.y+enemy.height/2 - 10, vx:-4, width:50, height:40, damage:enemy.power*5 }); enemy.specialCharge = 0; enemy.hits = 0; }
+function enemyShoot() { enemyBullets.push({ x:enemy.x, y:enemy.y+enemy.height/2, vx:-6 }); }
+function update() { if (!inBattle) return; if (keys['KeyW']) player.y -= player.speed; if (keys['KeyS']) player.y += player.speed; if (keys['KeyA']) player.x -= player.speed; if (keys['KeyD']) player.x += player.speed; player.x = Math.max(40, Math.min(360, player.x)); player.y = Math.max(80, Math.min(300, player.y)); if (shooting) shoot(); if (Math.random() < enemy.retreatChance) { enemy.x += enemy.speed; } else { if (enemy.y < player.y) enemy.y += enemy.speed; if (enemy.y > player.y) enemy.y -= enemy.speed; } bullets.forEach((b,i) => { b.x += b.vx; if (enemy && b.x > enemy.x && b.x < enemy.x+enemy.width && b.y > enemy.y && b.y < enemy.y+enemy.height) { let damage = player.power; if (b.y < enemy.y + enemy.height*0.25) damage *= 2; enemy.hp -= damage; player.hits++; if (player.hits >= 7) player.specialCharge = player.specialMax; else player.specialCharge += player.specialMax / 7; bullets.splice(i,1); } }); enemyBullets.forEach((b,i) => { b.x += b.vx; if (b.x < player.x+player.width && b.x > player.x && b.y > player.y && b.y < player.y+player.height) { let damage = enemy.power; if (b.y < player.y + player.height*0.25) damage *= 2; player.hp -= damage; enemy.hits++; if (enemy.hits >= 17) enemy.specialCharge = enemy.specialMax; else enemy.specialCharge += enemy.specialMax / 17; enemyBullets.splice(i,1); } }); specialBullets.forEach((b,i) => { b.x += b.vx; if (enemy && b.x > enemy.x && b.x < enemy.x+enemy.width && b.y > enemy.y && b.y < enemy.y+enemy.height) { enemy.hp -= b.damage; specialBullets.splice(i,1); } else if (player && b.x < player.x+player.width && b.x > player.x && b.y > player.y && b.y < player.y+player.height) { player.hp -= b.damage; specialBullets.splice(i,1); } }); if (Math.random() < 0.03) enemyShoot(); if (enemy.specialCharge >= enemy.specialMax) enemyUseSpecial(); if (enemy.hp <= 0) { money += 5; inBattle = false; alert('🏆 ניצחת את ' + enemy.name + '! קיבלת 5 ג\'ובות'); enemy = null; updateMoney(); } if (player.hp <= 0) { inBattle=false; alert('💀 הפסדת!'); } }
+function drawHealth(x,y,hp,specialCharge,specialMax) { ctx.fillStyle='#fff'; ctx.fillText(hp + ' / 100', x, y-8); ctx.fillStyle='#22c55e'; ctx.fillRect(x, y, hp, 6); ctx.fillStyle='#fff'; ctx.fillRect(x, y+10, specialMax, 6); ctx.fillStyle='#38bdf8'; ctx.fillRect(x, y+10, specialCharge, 6); }
+function draw() { ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle='#1f2937'; ctx.fillRect(40,80,720,280); ctx.fillStyle='#38bdf8'; ctx.fillRect(player.x, player.y, player.width, player.height); ctx.fillStyle='#2563eb'; ctx.fillRect(player.x, player.y, player.width, player.height*0.25); drawHealth(player.x, player.y-12, player.hp, player.specialCharge, player.specialMax); ctx.fillText(player.name, player.x-5, player.y+player.height+10); if (enemy) { ctx.fillStyle='#ef4444'; ctx.fillRect(enemy.x,enemy.y,enemy.width,enemy.height); ctx.fillStyle='#b91c1c'; ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height*0.25); drawHealth(enemy.x, enemy.y-12, enemy.hp, enemy.specialCharge, enemy.specialMax); ctx.fillText(enemy.name, enemy.x-10, enemy.y+enemy.height+10); } ctx.fillStyle='#facc15'; bullets.forEach(b => ctx.fillRect(b.x,b.y,6,4)); ctx.fillStyle='#fb7185'; enemyBullets.forEach(b => ctx.fillRect(b.x,b.y,6,4)); ctx.fillStyle='#a855f7'; specialBullets.forEach(b => ctx.fillRect(b.x,b.y,b.width,b.height)); ctx.fillStyle='#fff'; ctx.fillText('WASD לזוז | רווח לירות | R יכולת מיוחדת',210,40); }
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+cmdBtn.addEventListener('click', () => { const cmd = cmdInput.value.trim(); if(cmd === 'קבל ג\'ובות') money += 10; else if(cmd === 'ניצחון') alert('🏆 ניצחת קרב!'); updateMoney(); cmdInput.value = ''; });
+buildShop(); updateMoney(); loop();
+</script>
+</body>
+</html>
